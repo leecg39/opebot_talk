@@ -1,0 +1,61 @@
+# 오픈봇 Talk 운영 배포 (허브 v0.5.1 무수정 + /talk 정적 프런트엔드)
+# 배치 경로 예시: VPS /docker/peers-bridge/ (상위 context를 openbot-talk로 맞추거나 talk/ 복사)
+# 보안 원칙: 호스트 포트 미공개(Traefik 내부망만), 자동 업데이트 끔, 버전 태그 고정
+
+services:
+  peers-bridge:
+    image: ghcr.io/insightflo/peers-bridge:0.5.1
+    container_name: peers-bridge
+    restart: unless-stopped
+    environment:
+      CLAUDE_PEERS_PORT: "7899"
+      CLAUDE_PEERS_HOST: "0.0.0.0"
+      CLAUDE_PEERS_DATA_DIR: "/data"
+      CLAUDE_PEERS_HUB_TOKEN: "${CLAUDE_PEERS_HUB_TOKEN:?CLAUDE_PEERS_HUB_TOKEN is required}"
+      CLAUDE_PEERS_ALLOW_SELF_UPDATE: "0"
+    volumes:
+      - ./data:/data
+    expose:
+      - "7899"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7899/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - traefik_proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.peers-hub.rule=Host(`${TALK_DOMAIN:-talk.soverin.cloud}`)"
+      - "traefik.http.routers.peers-hub.entrypoints=websecure"
+      - "traefik.http.routers.peers-hub.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.peers-hub.priority=10"
+      - "traefik.http.services.peers-hub.loadbalancer.server.port=7899"
+      - "traefik.http.services.peers-hub.loadbalancer.responseforwarding.flushinterval=-1"
+
+  talk-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: openbot-talk-web
+    restart: unless-stopped
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - traefik_proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.openbot-talk.rule=Host(`${TALK_DOMAIN:-talk.soverin.cloud}`) && PathPrefix(`/talk`)"
+      - "traefik.http.routers.openbot-talk.entrypoints=websecure"
+      - "traefik.http.routers.openbot-talk.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.openbot-talk.priority=20"
+      - "traefik.http.services.openbot-talk.loadbalancer.server.port=80"
+
+networks:
+  traefik_proxy:
+    external: true

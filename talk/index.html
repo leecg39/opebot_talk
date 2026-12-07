@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>오픈봇 Talk</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app" id="app" data-view="list" data-call="off" data-callmin="0">
+    <!-- 모바일 상단 통화 바 (통화 접힘 상태에서 모든 화면에 고정 유지) -->
+    <div class="callbar" id="callbar" role="status" aria-live="polite">
+      <span id="cbtxt"></span>
+      <button type="button" id="cbopen" aria-label="통화 화면 열기">통화 화면</button>
+      <button type="button" id="cbend" class="end" aria-label="통화 종료">종료</button>
+    </div>
+
+    <!-- 좌측: 대화방 및 서버별 봇 목록 -->
+    <aside class="rail" aria-label="대화방 목록">
+      <div class="rail-head">
+        <h1>오픈봇 Talk</h1>
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은/어두운 화면 전환" title="테마 전환">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="newGroupBtn" aria-label="그룹 대화방 만들기" title="그룹 초대">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <a class="icon-btn" href="/dashboard" target="_blank" rel="noopener noreferrer" aria-label="대시보드에서 서버·봇·음성 설정 열기" title="대시보드 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        </a>
+      </div>
+
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="봇·서버·대화 검색" aria-label="봇·서버·대화 검색" autocomplete="off">
+        <kbd>⌘K</kbd>
+      </label>
+
+      <div class="filters" id="filters" role="group" aria-label="목록 필터"></div>
+      <div class="list" id="list" role="navigation" aria-label="방 및 에이전트 목록"></div>
+
+      <div class="rail-foot" id="railFoot">
+        <span class="conn-pill" id="hubStatusPill"><i class="dot"></i><span id="hubStatusText">연결 중…</span></span>
+        <button type="button" class="foot-link" id="tokenBtn" aria-label="허브 토큰 설정">토큰</button>
+      </div>
+    </aside>
+
+    <!-- 중앙: 대화방 본문 -->
+    <main class="chat" aria-label="대화 영역">
+      <header class="c-head" id="head"></header>
+      <div class="hubdown" id="hubdown" role="alert" hidden>
+        허브와 연결이 끊겼습니다. 다시 연결하는 중… 연결될 때까지 새 메시지를 보낼 수 없습니다.
+      </div>
+      <div class="timeline" id="timeline" aria-live="polite">
+        <div class="wrap" id="msgs"></div>
+      </div>
+
+      <div class="composer" id="composer">
+        <div class="c-wrap">
+          <div class="reply-bar" id="replyBar" hidden>
+            <span id="replyBarText"></span>
+            <button type="button" class="icon-btn sm" id="replyCancelBtn" aria-label="답장 대상 취소">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="attach-queue" id="attachQueue" hidden></div>
+          <div class="mention-menu" id="mentionMenu" role="listbox" aria-label="봇 멘션 선택" hidden></div>
+          <div class="to" id="to"></div>
+          <div class="box">
+            <input type="file" id="fileInput" hidden multiple>
+            <button type="button" class="icon-btn" id="attachBtn" aria-label="파일 첨부" title="파일 첨부">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="dictateBtn" aria-label="음성으로 입력" title="음성 입력" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
+            <textarea id="ta" rows="1" placeholder="메시지 입력 (Enter 전송 · Shift+Enter 줄바꿈)" aria-label="메시지 입력"></textarea>
+            <button type="button" class="send" id="send" aria-label="메시지 전송">전송</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 우측(데스크톱) / 전체(모바일): 음성 통화 패널 -->
+    <aside class="call" id="call" data-state="connecting" data-bad="0" aria-label="음성 통화">
+      <div class="k-top">
+        <span class="pill mode" id="kmode">실시간</span>
+        <button type="button" class="pill k-turnmode" id="kturnmode" hidden aria-label="통화 발화 방식 전환">자동 감지</button>
+        <span class="pill k-timer" id="ktimer">00:00</span>
+        <button type="button" class="icon-btn k-min" id="kmin" aria-label="통화는 유지하고 대화 보기" title="통화 화면 접기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="k-mid">
+        <div class="orb" id="korb" aria-hidden="true"></div>
+        <div class="k-name" id="kname"></div>
+        <div class="k-srv" id="ksrv"></div>
+        <div class="k-voice" id="kvoice" hidden></div>
+        <div class="k-state" id="kstate" role="status" aria-live="polite"></div>
+        <div class="k-hint" id="khint"></div>
+        <button type="button" class="k-action" id="kaction" hidden></button>
+      </div>
+
+      <div class="k-cap" id="kcap" aria-label="통화 자막" aria-live="polite"></div>
+
+      <div class="k-turnbar" id="kturnbar" hidden>
+        <button type="button" class="k-talkbtn" id="ktalkbtn" aria-label="말하기 시작 또는 전송">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span id="ktalklbl">눌러서 말하기</span>
+        </button>
+        <button type="button" class="k-talkcancel" id="ktalkcancel" hidden aria-label="말하기 취소">취소</button>
+      </div>
+
+      <div class="k-ctl">
+        <button type="button" id="kmute" aria-pressed="false" aria-label="마이크 음소거 전환">
+          <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+          <span id="kmutelbl">음소거</span>
+        </button>
+        <button type="button" id="kspk" aria-pressed="true" aria-label="스피커 출력 전환">
+          <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7"/></svg></span>
+          <span>스피커</span>
+        </button>
+        <button type="button" id="kbarge" disabled aria-label="봇 말 끊기">
+          <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.6-2.2L4 14.5a1.6 1.6 0 0 1 2.4-2L8 14"/></svg></span>
+          <span>말 끊기</span>
+        </button>
+        <button type="button" class="end" id="kend" aria-label="통화 종료">
+          <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2.2 2.2-3.3-1.4v-2.3a9 9 0 0 0-7 0v2.3l-3.3 1.4L3 14z"/></svg></span>
+          <span>통화 종료</span>
+        </button>
+      </div>
+      <div id="callAudioMount" hidden></div>
+    </aside>
+  </div>
+
+  <!-- 더 보기 메뉴 팝오버 -->
+  <div class="menu-pop" id="moreMenu" role="menu" hidden></div>
+
+  <!-- 허브 토큰 입력 모달 -->
+  <dialog class="modal" id="authDialog" aria-labelledby="authTitle">
+    <form method="dialog" class="modal-card" id="authForm">
+      <div class="modal-head">
+        <h3 id="authTitle">허브 접속 토큰</h3>
+        <button type="button" class="icon-btn sm" data-close-dialog="authDialog" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="modal-desc">허브가 인증 토큰을 요구합니다. 입력한 토큰은 이 브라우저의 <code>localStorage</code>에만 저장되며 주소창에는 포함되지 않습니다.</p>
+      <label class="field">
+        <span>Hub Token</span>
+        <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="토큰 입력 (비우면 삭제)">
+      </label>
+      <p class="modal-err" id="authErr" hidden></p>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="clearTokenBtn">토큰 지우기</button>
+        <button type="submit" class="btn primary">저장 후 연결</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 그룹 대화방 생성/편집 모달 -->
+  <dialog class="modal" id="groupDialog" aria-labelledby="groupTitle">
+    <form method="dialog" class="modal-card" id="groupForm">
+      <div class="modal-head">
+        <h3 id="groupTitle">그룹 대화방 만들기</h3>
+        <button type="button" class="icon-btn sm" data-close-dialog="groupDialog" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <label class="field">
+        <span>방 이름</span>
+        <input id="groupNameInput" type="text" maxlength="64" placeholder="예: 배포 점검" autocomplete="off">
+      </label>
+      <div class="field">
+        <span>초대할 봇 (서버별로 구분됨)</span>
+        <div class="member-picker" id="groupMemberList"></div>
+      </div>
+      <p class="modal-err" id="groupErr" hidden></p>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="groupDeleteBtn" hidden>방 삭제</button>
+        <button type="button" class="btn" data-close-dialog="groupDialog">취소</button>
+        <button type="submit" class="btn primary" id="groupSaveBtn">만들기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 첨부 미리보기(샌드박스 HTML / 이미지 / PDF / 텍스트) 모달 -->
+  <dialog class="modal modal-wide" id="previewDialog" aria-labelledby="previewTitle">
+    <div class="modal-card preview-card">
+      <div class="modal-head">
+        <h3 id="previewTitle">미리보기</h3>
+        <div class="preview-actions">
+          <button type="button" class="btn sm" id="previewCopyBtn" hidden>복사</button>
+          <a class="btn sm" id="previewDownloadBtn" download>다운로드</a>
+          <button type="button" class="icon-btn sm" data-close-dialog="previewDialog" aria-label="미리보기 닫기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="preview-body" id="previewBody">
+        <img id="previewImg" alt="" hidden>
+        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms" title="HTML 샌드박스 미리보기" hidden></iframe>
+        <pre id="previewText" class="preview-text" hidden></pre>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 토스트 알림 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
